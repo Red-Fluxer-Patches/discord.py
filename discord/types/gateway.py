@@ -384,12 +384,19 @@ class GuildAuditLogEntryCreate(AuditLogEntry):
 EntitlementCreateEvent = EntitlementUpdateEvent = EntitlementDeleteEvent = Entitlement
 
 
+class PollOwnVotesUpdateEvent(TypedDict):
+    channel_id: Snowflake
+    message_id: Snowflake
+    answer_ids: List[int]
+    guild_id: NotRequired[Snowflake]
+
+
 class PollVoteActionEvent(TypedDict):
     user_id: Snowflake
     channel_id: Snowflake
     message_id: Snowflake
-    guild_id: NotRequired[Snowflake]
     answer_id: int
+    guild_id: NotRequired[Snowflake]
 
 
 SubscriptionCreateEvent = SubscriptionUpdateEvent = SubscriptionDeleteEvent = Subscription

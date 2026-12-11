@@ -565,7 +565,7 @@ class ConnectionState(Generic[ClientT]):
 
         return channel or PartialMessageable(state=self, guild_id=guild_id, id=channel_id), guild
 
-    def _update_poll_counts(self, message: Message, answer_id: int, added: bool, self_voted: bool = False) -> Optional[Poll]:
+    def _update_poll_counts(self, message: Message, answer_id: int, added: bool, self_voted: Optional[bool] = None) -> Optional[Poll]:
         poll = message.poll
         if not poll:
             return
@@ -1803,14 +1803,17 @@ class ConnectionState(Generic[ClientT]):
         message = self._get_message(raw.message_id)
         guild = self._get_guild(raw.guild_id)
 
-        if guild:
+        if raw.user_id is None:
+            user = None
+        elif guild:
             user = guild.get_member(raw.user_id)
         else:
             user = self.get_user(raw.user_id)
 
-        if message and user:
-            poll = self._update_poll_counts(message, raw.answer_id, True, raw.user_id == self.self_id)
-            if poll:
+        if message:
+            self_voted = raw.user_id == self.self_id if raw.user_id is not None else None
+            poll = self._update_poll_counts(message, raw.answer_id, True, self_voted)
+            if poll and user:
                 self.dispatch('poll_vote_add', user, poll.get_answer(raw.answer_id))
 
     def parse_message_poll_vote_remove(self, data: gw.PollVoteActionEvent) -> None:
@@ -1821,15 +1824,25 @@ class ConnectionState(Generic[ClientT]):
         message = self._get_message(raw.message_id)
         guild = self._get_guild(raw.guild_id)
 
-        if guild:
+        if raw.user_id is None:
+            user = None
+        elif guild:
             user = guild.get_member(raw.user_id)
         else:
             user = self.get_user(raw.user_id)
 
-        if message and user:
-            poll = self._update_poll_counts(message, raw.answer_id, False, raw.user_id == self.self_id)
-            if poll:
+        if message:
+            self_voted = raw.user_id == self.self_id if raw.user_id is not None else None
+            poll = self._update_poll_counts(message, raw.answer_id, False, self_voted)
+            if poll and user:
                 self.dispatch('poll_vote_remove', user, poll.get_answer(raw.answer_id))
+
+    def parse_message_poll_own_votes_update(self, data: gw.PollOwnVotesUpdateEvent) -> None:
+        message = self._get_message(int(data['message_id']))
+
+        poll = message.poll if message else None
+        if poll:
+            poll._handle_own_votes(data['answer_ids'])
 
     def parse_subscription_create(self, data: gw.SubscriptionCreateEvent) -> None:
         subscription = Subscription(data=data, state=self)

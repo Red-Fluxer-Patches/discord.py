@@ -152,12 +152,13 @@ class PollAnswer:
         self._poll: Poll = poll
         self._victor: bool = False
 
-    def _handle_vote_event(self, added: bool, self_voted: bool) -> None:
+    def _handle_vote_event(self, added: bool, self_voted: Optional[bool]) -> None:
         if added:
             self._vote_count += 1
         else:
             self._vote_count -= 1
-        self.self_voted = self_voted
+        if self_voted is not None:
+            self.self_voted = self_voted
 
     def _update_with_results(self, payload: PollAnswerCountPayload) -> None:
         self._vote_count = int(payload['count'])
@@ -434,7 +435,11 @@ class Poll:
 
             answer._update_with_results(count)
 
-    def _handle_vote(self, answer_id: int, added: bool, self_voted: bool = False):
+    def _handle_own_votes(self, answer_ids: List[int]):
+        for answer in self._answers.values():
+            answer.self_voted = answer.id in answer_ids
+
+    def _handle_vote(self, answer_id: int, added: bool, self_voted: Optional[bool] = None):
         answer = self.get_answer(answer_id)
         if not answer:
             return
